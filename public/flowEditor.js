@@ -56,9 +56,9 @@ const FLOW_HELP = [
     'A rule with no conditions always matches — except a rotation, which is skipped while '
         + 'none of its members has a reading. Keep a rule with no conditions at the bottom to '
         + 'catch that.',
-    '“take turns between” shows each member for the seconds given. A member with seconds '
-        + 'of its own in its row keeps the panel that long instead; leave it empty to use the '
-        + 'rule’s. Interrupted and then resumed, it comes back to the member it was on and '
+    '“take turns between” shows each member for the seconds given. A member given seconds '
+        + 'of its own (hover its row to set them) keeps the panel that long instead; leave '
+        + 'it empty to use the rule’s. Interrupted and then resumed, it comes back to the member it was on and '
         + 'gives it a full turn. The same entity can be a member twice — a media player’s '
         + 'title, then its artist.',
     'Hover a rule or a member for its tools. “show when…” gives a member conditions of its '
@@ -264,28 +264,26 @@ const matchPickerFor = (owner, context) => owner.conditions.length < 2 ? null : 
     ]),
 ]);
 
-const addConditionButtons = (owner, context) => [
-    make('button', {
-        class: 'small ghost',
-        type: 'button',
-        textContent: '+ condition',
-        disabled: context.config.entities.length === 0,
-        onClick: () => {
-            const firstId = context.config.entities[0].entityId;
-            owner.conditions.push({ entityId: firstId, test: 'isPlaying' });
-            context.changed();
-        },
-    }),
-    make('button', {
-        class: 'small ghost',
-        type: 'button',
-        textContent: '+ time window',
-        onClick: () => {
-            owner.conditions.push({ test: 'timeBetween', ...DEFAULT_WINDOW });
-            context.changed();
-        },
-    }),
-];
+/**
+ * One way in: the test picker already offers "the time is between", so a
+ * separate time-window button only repeated it. With no entities to read yet,
+ * a time window is the one condition that can work, so that is what it adds.
+ */
+const addConditionButton = (owner, context, className = 'small ghost') => make('button', {
+    class: className,
+    type: 'button',
+    textContent: '+ condition',
+    title: 'Add a condition: an entity’s state or a time window',
+    onClick: () => {
+        const firstId = context.config.entities[0]?.entityId;
+        owner.conditions.push(
+            firstId === undefined
+                ? { test: 'timeBetween', ...DEFAULT_WINDOW }
+                : { entityId: firstId, test: 'isPlaying' },
+        );
+        context.changed();
+    },
+});
 
 /**
  * A member's own conditions: it takes its turn only while they match, and is
@@ -314,7 +312,7 @@ const memberWhenEditor = (member, context) => {
         ]),
         ...when.conditions.map((condition, position) => conditionRow(when, condition, position, scoped)),
         matchPickerFor(when, scoped),
-        make('div', { class: 'row adders' }, addConditionButtons(when, scoped)),
+        make('div', { class: 'row adders' }, [addConditionButton(when, scoped)]),
     ]);
 };
 
@@ -558,6 +556,7 @@ const ruleCard = (rule, index, context) => {
         make('div', { class: 'rule-name' }, [label]),
         flag,
         make('div', { class: 'tools' }, [
+            addConditionButton(rule, context, 'small'),
             iconButton('up', 'Check this rule earlier', {
                 disabled: index === 0,
                 onClick: () => move(-1),
@@ -585,7 +584,6 @@ const ruleCard = (rule, index, context) => {
         head,
         ...conditions,
         matchPickerFor(rule, context),
-        make('div', { class: 'row adders' }, addConditionButtons(rule, context)),
         actionEditor(rule, context),
     ]);
 
