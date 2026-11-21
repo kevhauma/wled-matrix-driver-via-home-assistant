@@ -98,6 +98,10 @@ Deno.test('a media title becomes the segment name', () => {
     assertSame(segment.n, 'Lucid - Windwaker', 'the text WLED will scroll');
 });
 
+/** The ids a payload draws on, rather than switches off. */
+const drawnIds = (segments: Segment[]): string =>
+    segments.filter(segment => segment.on !== false).map(segment => segment.id).join(' ');
+
 Deno.test('segments other than the one being shown are switched off', () => {
     const entities: PanelEntity[] = [
         ...PANEL_ENTITIES,
@@ -119,9 +123,11 @@ Deno.test('segments other than the one being shown are switched off', () => {
     });
 
     const segments = payload.seg as Segment[];
-    assertSame(segments.length, 2, 'the shown segment and the one it displaces');
-    assertSame(segments[1].id, 3, 'the other segment');
-    assertSame(segments[1].on, false, 'switched off rather than emptied');
+    const off = segments.filter(segment => segment.on === false).map(segment => segment.id);
+    assertSame(segments[0].id, 0, 'the shown segment');
+    assertSame(off.includes(3), true, 'the segment another display draws on, switched off rather than emptied');
+    assertSame(off.includes(2), true, 'and one no display names, which a stale body may have left lit');
+    assertSame(off.includes(0), false, 'but not its own');
 });
 
 Deno.test('a shorter whole form is preferred over cutting the longer one', () => {
@@ -241,7 +247,7 @@ Deno.test('a custom display sends its own body, with the reading filled in', () 
     });
     const segments = payload.seg as Segment[];
 
-    assertSame(segments.length, 2, 'both of its segments');
+    assertSame(drawnIds(segments), '1 2', 'both of its segments');
     assertSame(segments[0].n, 'Lucid', 'the title alone, because that is what it asked for');
     assertSame(segments[0].sx, 80, 'its own slider, untouched');
     assertSame(payload.bri, BRIGHTNESS, 'the brightness it did not set');
@@ -279,8 +285,8 @@ Deno.test('a custom display still switches the other entities segments off', () 
     const payload = buildCustomPayload({ kind: 'percent', percent: 10 }, entities);
     const segments = payload.seg as Segment[];
 
-    assertSame(segments.length, 3, 'its two, plus segment 0 which the others draw on');
-    assertSame(segments[2].id, 0, 'the displaced segment');
+    assertSame(drawnIds(segments), '1 2', 'its two');
+    assertSame(segments[2].id, 0, 'then segment 0, which the others draw on');
     assertSame(segments[2].on, false, 'switched off rather than emptied');
 });
 
@@ -293,7 +299,7 @@ Deno.test('a custom display is not switched off by an entity sharing its segment
     const payload = buildCustomPayload({ kind: 'percent', percent: 10 }, [CUSTOM_ENTITY, other]);
     const segments = payload.seg as Segment[];
 
-    assertSame(segments.length, 2, 'its own two and nothing else');
+    assertSame(drawnIds(segments), '1 2', 'its own two, segment 1 not switched off');
     assertSame(segments[0].id, 1, 'segment 1 is still its own');
 });
 
@@ -329,7 +335,7 @@ Deno.test('every drawn segment says every field, so nothing carries over from th
 
     assertSaysEveryField(firstSegment(bar), 'a bar');
     assertSaysEveryField(firstSegment(text), 'text');
-    for (const segment of custom.seg as Segment[]) {
+    for (const segment of (custom.seg as Segment[]).filter(segment => segment.on !== false)) {
         assertSaysEveryField(segment, `custom segment ${segment.id}`);
     }
     assertSame(firstSegment(text).o1, false, 'a bar’s o1 would turn the text into a gradient');
@@ -575,7 +581,7 @@ Deno.test('a state no case lists draws otherwise, and the other case’s segment
 
     assertSame(segments[0].id === 0 && segments[0].n, 'rainy', 'the otherwise text on segment 0');
     const off = segments.filter(segment => segment.on === false).map(segment => segment.id);
-    assertSame(off.join(' '), '1 2', 'the icon case’s segments switched off, so nothing lingers');
+    assertSame(off.slice(0, 2).join(' '), '1 2', 'the icon case’s segments switched off, so nothing lingers');
 });
 
 Deno.test('a case can pick on the state as a number, and a state that is not one matches neither', () => {
@@ -655,7 +661,8 @@ Deno.test('an icon beside text switches off the other segments, and owns 0 and 1
     const segments = iconTextPayload(solarDisplay, [elsewhere]).seg as Segment[];
     const off = segments.filter(segment => segment.on === false).map(segment => segment.id);
 
-    assertSame(off.join(' '), '2', 'only the other entity’s segment');
+    assertSame(off.includes(0) || off.includes(1), false, 'not its own');
+    assertSame(off.includes(2), true, 'but the other entity’s segment');
     assertSame(segmentIdsOf(solarDisplay).join(' '), '0 1', 'its own');
 });
 

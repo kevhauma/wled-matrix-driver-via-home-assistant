@@ -87,6 +87,9 @@ const WLED_ORANGE: RGBColor = [255, 160, 0];
 export const PANEL_COLUMNS = 32;
 export const PANEL_ROWS = 8;
 
+/** WLED's `WS2812FX::getMaxSegments()` on an ESP32 — what `/json/info` reports as `maxseg`. */
+const MAX_SEGMENTS = 32;
+
 /**
  * Every field of a segment's state at what a fresh segment has — FX.h's
  * `Segment` constructor and `DEFAULT_*` — bar its bounds, which are the whole
@@ -439,7 +442,7 @@ export type PayloadInput = {
 };
 
 export const toWledPayload = (
-    { decision, entities, flowDisplays, readings, states, brightness, textSettings }: PayloadInput,
+    { decision, entities, readings, states, brightness, textSettings }: PayloadInput,
 ): WledPayload => {
     if (decision.show === 'nothing') {
         return { on: false };
@@ -456,28 +459,20 @@ export const toWledPayload = (
     const otherValues = toEntityValues(readings);
 
     /**
-     * Every other segment any entity uses is switched off. An empty segment
-     * name is not blank — Scrolling Text falls back to drawing the date and
-     * time — so a segment is cleared by turning it off, never by emptying it.
+     * Every segment this view does not draw is switched off — not only the
+     * ones some display names, because a segment left on the device by an
+     * earlier body or by WLED's own UI sits over the ones below it in id
+     * order and hides them. An empty segment name is not blank — Scrolling
+     * Text falls back to drawing the date and time — so a segment is cleared
+     * by turning it off, never by emptying it.
      *
-     * A custom display is not exempt. It owns the body, but it cannot know
-     * which segments the *other* entities draw on, so these are appended to
-     * whatever it asked for.
-     *
-     * `display` is already the case that matched, so a segment only another
-     * case of the same `byState` display uses is switched off too: an icon
-     * drawn for `sunny` does not linger under `rainy`'s text.
+     * WLED ignores an id it has no segment for, so this lists every id it
+     * could have rather than asking the device which it does.
      */
-    const allDisplays = [...entities.map(candidate => candidate.display), ...flowDisplays];
-    const usedSegmentIds = new Set(allDisplays.flatMap(candidate => {
-        const ids = segmentIdsOf(candidate);
-        return ids;
-    }));
     const ownSegmentIds = segmentIdsOf(display);
-    for (const id of ownSegmentIds) {
-        usedSegmentIds.delete(id);
-    }
-    const others = [...usedSegmentIds].map(id => ({ id, on: false }));
+    const others = Array.from({ length: MAX_SEGMENTS }, (_, id) => id)
+        .filter(id => !ownSegmentIds.includes(id))
+        .map(id => ({ id, on: false }));
 
     if (display.style === 'custom') {
         const values = toPlaceholderValues(reading);
