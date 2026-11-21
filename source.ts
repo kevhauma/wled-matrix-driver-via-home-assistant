@@ -99,7 +99,7 @@ export const createMockSource = (
     { onConnectionState, onUpdate, stepSeconds, onNote }: MockSourceOptions,
 ): Source => {
     const store = createEntityStore();
-    let timer: number | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
     let index = 0;
 
     const applyNextStep = (): void => {

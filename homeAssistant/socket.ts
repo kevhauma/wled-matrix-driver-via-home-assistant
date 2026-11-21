@@ -127,10 +127,10 @@ export const createHomeAssistantSocket = (
     /** Once this token has worked, a later rejection is Home Assistant's fault, not the token's. */
     let tokenAccepted = false;
     let retryMilliseconds = FIRST_RETRY_MILLISECONDS;
-    let retryTimer: number | undefined;
-    let pingTimer: number | undefined;
-    let pongTimer: number | undefined;
-    let handshakeTimer: number | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let pingTimer: ReturnType<typeof setTimeout> | undefined;
+    let pongTimer: ReturnType<typeof setTimeout> | undefined;
+    let handshakeTimer: ReturnType<typeof setTimeout> | undefined;
 
     const send = (message: Record<string, unknown>): void => {
         const body = JSON.stringify(message);
@@ -363,7 +363,7 @@ export const createHomeAssistantSocket = (
             const closed = new Promise<void>(resolve => {
                 closing.onclose = () => resolve();
             });
-            let closeTimer: number | undefined;
+            let closeTimer: ReturnType<typeof setTimeout> | undefined;
             const timedOut = new Promise<void>(resolve => {
                 closeTimer = setTimeout(resolve, CLOSE_TIMEOUT_MILLISECONDS);
             });

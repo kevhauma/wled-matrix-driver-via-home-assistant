@@ -106,7 +106,7 @@ export const createBridge = (options: BridgeOptions): Bridge => {
     let lastPayload: WledPayload | undefined;
     let loops: ReadonlyMap<string, LoopState> = new Map();
     let matchedRuleId: string | undefined;
-    let tick: number | undefined;
+    let tick: ReturnType<typeof setInterval> | undefined;
     let preview: { value: DevicePreview, until: number } | undefined;
     /**
      * Until the first snapshot lands, `lookup` knows nothing — so deciding
