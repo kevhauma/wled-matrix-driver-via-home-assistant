@@ -9,6 +9,7 @@ const config: Config = {
     rotateSeconds: 10,
     mockStepSeconds: 60,
     port: 0,
+    jacket: { url: '', token: '' },
 };
 
 const assertSame = (actual: unknown, expected: unknown, message: string): void => {

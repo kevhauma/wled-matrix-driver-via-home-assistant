@@ -14,6 +14,7 @@ import {
 } from './library.ts';
 import { WledDisplay } from './entities.ts';
 import { displaysInFlow } from './flow.ts';
+import { createJacket, Jacket } from './jacket.ts';
 import { PanelConfig, parsePanelConfig } from './panelConfig.ts';
 import { toPreview } from './preview.ts';
 import { MOCK_ENTITY_IDS } from './source.ts';
@@ -48,7 +49,7 @@ const jsonResponse = (body: unknown, status = 200): Response => {
     return new Response(text, { status, headers: { 'content-type': 'application/json' } });
 };
 
-const serveStatic = async (pathname: string): Promise<Response> => {
+const serveStatic = async (pathname: string, jacket: Jacket): Promise<Response> => {
     const relativePath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
     const fileUrl = new URL(relativePath, PUBLIC_DIRECTORY);
 
@@ -62,7 +63,8 @@ const serveStatic = async (pathname: string): Promise<Response> => {
         const file = await Deno.readFile(fileUrl);
         const extension = relativePath.slice(relativePath.lastIndexOf('.'));
         const contentType = MIME_TYPES[extension] ?? 'application/octet-stream';
-        return new Response(file, { headers: { 'content-type': contentType } });
+        const body = extension === '.html' ? jacket.tag(new TextDecoder().decode(file)) : file;
+        return new Response(body, { headers: { 'content-type': contentType } });
     } catch {
         return new Response('Not found', { status: 404 });
     }
@@ -137,6 +139,8 @@ const LIBRARY_CACHE_MILLISECONDS = 10_000;
 export const startServer = (
     { bridge, config, panel, onSaved, onLog }: ServerOptions,
 ): Deno.HttpServer => {
+    const jacket = createJacket(config.jacket);
+
     const saveConfig = async (request: Request): Promise<Response> => {
         const body = await readBody(request);
 
@@ -358,10 +362,17 @@ export const startServer = (
         const url = new URL(request.url);
 
         if (!url.pathname.startsWith('/api/')) {
-            const response = await serveStatic(url.pathname);
+            const response = await serveStatic(url.pathname, jacket);
             return response;
         }
 
+        const start = performance.now();
+        const response = await answerApi(request, url);
+        jacket.record(request, url.pathname, response.status, start);
+        return response;
+    };
+
+    const answerApi = async (request: Request, url: URL): Promise<Response> => {
         try {
             const response = await handleApi(request, url);
             return response;

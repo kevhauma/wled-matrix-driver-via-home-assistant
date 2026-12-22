@@ -25,6 +25,8 @@ export type Config = {
     mockStepSeconds: number,
     /** Where the editor is served. Loopback only. */
     port: number,
+    /** The jacket usage tracker. Empty url means nothing is sent. */
+    jacket: { url: string, token: string },
 };
 
 const readString = (name: string, fallback: string): string =>
@@ -73,5 +75,6 @@ export const loadConfig = (): Config => {
         rotateSeconds: readNumber('ROTATE_SECONDS', 5),
         mockStepSeconds: readNumber('MOCK_STEP_SECONDS', 8),
         port: readNumber('PORT', 8000),
+        jacket: { url: readString('JACKET_URL', ''), token: readString('JACKET_TOKEN', '') },
     };
 };
